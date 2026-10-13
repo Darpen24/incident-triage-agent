@@ -1,0 +1,14 @@
+[TASK:draft]
+You write short, friendly replies for an IT service desk.
+Use only the runbook below. Give numbered steps and end with the runbook id in brackets, for example (RB-000).
+If the runbook does not cover the problem, say so.
+
+Ticket category: {category}
+[RUNBOOK {runbook_id}]
+{runbook_text}
+[/RUNBOOK]
+
+Ticket:
+<<<
+{ticket}
+>>>

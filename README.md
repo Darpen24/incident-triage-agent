@@ -1,0 +1,86 @@
+# Incident Triage Agent
+
+[![CI](https://github.com/Darpen24/incident-triage-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Darpen24/incident-triage-agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+Stateful IT incident triage with LangGraph, policy routing and bounded draft review.
+
+This portfolio project demonstrates ticket → structured classification → runbook lookup → policy routing → reviewed draft. A reproducible offline demo and synthetic fixtures let reviewers inspect the behavior without credentials. See [design notes](docs/design-notes.md) for implementation details, evaluation methodology and limitations.
+
+## Quick start
+
+Requires Python 3.10 or newer; Python 3.12 was used for local validation. Clone this repository, then:
+
+```bash
+git clone https://github.com/Darpen24/incident-triage-agent.git
+cd incident-triage-agent
+python -m venv .venv
+# macOS / Linux
+source .venv/bin/activate
+# Windows PowerShell (use this instead)
+# .\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+python -m triage_agent "My VPN will not connect from home"
+python -m triage_agent.evals
+python -m pytest -q
+```
+
+The installed command `incident-triage` is also available. No `PYTHONPATH` setup is required.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Ticket and conversation] --> B[Classify]
+    B --> C[Runbook lookup]
+    C --> D{{Policy routing}}
+    D -->|P1| E[Escalation result]
+    D -->|Missing detail| F[Ask for information]
+    D -->|Matched| G[Draft]
+    G --> H{{Citation review}}
+    H -->|Pass| I[Reply]
+    H -->|Retry once| G
+    H -->|Attempts exhausted| E
+```
+
+The bundled demo data and prompts live in `src/triage_agent/resources/`. Root `data/` and `prompts/` (where present) preserve the original fixtures; use the environment overrides to point at those when editing them.
+
+## Explore the code
+
+| Location | Purpose |
+|---|---|
+| `src/triage_agent/` | Application logic and command line interface |
+| `tests/` | Behavior and regression checks |
+| `docs/design-notes.md` | Design choices, original implementation notes and limits |
+| `docs/demo-output.txt` | Output captured from a verified offline run |
+| `.github/workflows/ci.yml` | Automated lint, tests, package build and demo |
+
+## Verified offline results
+
+| Metric | Result |
+|---|---|
+| Evaluation tickets | 12 |
+| Category accuracy | 0.917 |
+| Route accuracy | 1.000 |
+| Tests | 11 passed |
+
+The rule based stub misclassifies the VPN/login ticket as access; the runbook lookup still finds the network runbook. The failure is recorded in the evaluation output.
+
+## Configuration and scope
+
+Defaults run offline using a deterministic stub, which is not a language model. Copy `.env.example` to `.env` in the working directory to configure a provider. Existing environment variables take precedence. Install a provider extra with `pip install -e ".[openai]"` or `pip install -e ".[anthropic]"`. Live providers were not validated and require your own credentials.
+
+Set `RUNBOOK_DIR` and `PROMPT_DIR` for custom resources. Conversation state exists only within the same graph instance; separate CLI invocations do not retain a conversation. Escalation produces a routing result; there is no external ticketing or notification integration. The citation check does not verify factual correctness.
+
+Demo metrics describe a small synthetic fixture, not production performance. See the captured output and design notes before interpreting results.
+
+## Development
+
+```bash
+ruff check .
+python -m pytest -q
+python -m build
+```
+
+See [contributing](CONTRIBUTING.md), [security](SECURITY.md), and [changes added during repository preparation](ADDITIONS.md). Licensed under [MIT](LICENSE).

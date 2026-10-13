@@ -1,0 +1,52 @@
+Offline demo captured on 2026-10-13 using Python 3.12.
+Synthetic inputs; not a production benchmark.
+
+$ python -m triage_agent My VPN will not connect from home
+category: network  severity: P3  route: auto_reply
+runbook:  RB-002 (score 0.75)
+
+Hello, please try these steps:
+1. Check that the internet connection works by opening a public web page.
+2. Close the VPN client completely and start it again.
+3. Install the latest VPN client from the software portal if it is more than one version behind.
+4. Restart the laptop and try again before using a different network.
+If this does not help, reply and we will take a look. (RB-002)
+
+usage: {'llm_calls': 2, 'input_tokens': 360, 'output_tokens': 77, 'estimated_cost': 0.0, 'avg_latency_s': 0.0015}
+
+$ python -m triage_agent The email server is down for all users
+category: email  severity: P1  route: escalate
+runbook:  None (score 0.25)
+
+Human escalation required (severity P1, category email). Forward this case to the on-call engineer for review.
+
+usage: {'llm_calls': 1, 'input_tokens': 207, 'output_tokens': 6, 'estimated_cost': 0.0, 'avg_latency_s': 0.0011}
+
+$ python -m triage_agent.evals
+{
+  "prompt_version": "v1",
+  "provider": "stub",
+  "cases": 12,
+  "category_accuracy": 0.917,
+  "route_accuracy": 1.0,
+  "usage": {
+    "llm_calls": 19,
+    "input_tokens": 3602,
+    "output_tokens": 537,
+    "estimated_cost": 0.0,
+    "avg_latency_s": 0.0003
+  },
+  "failures": [
+    {
+      "id": "c03",
+      "expected": [
+        "network",
+        "auto_reply"
+      ],
+      "got": [
+        "access",
+        "auto_reply"
+      ]
+    }
+  ]
+}

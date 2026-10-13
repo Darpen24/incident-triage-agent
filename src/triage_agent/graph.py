@@ -1,0 +1,132 @@
+"""The LangGraph workflow.
+
+classify -> lookup -> (policy routing)
+    P1 severity                 -> escalate
+    vague ticket / weak match   -> ask_info
+    otherwise                   -> draft -> review -> finish
+                                   review can loop back to draft once, then escalates
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from langchain_core.output_parsers import PydanticOutputParser, StrOutputParser
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+
+from .config import Settings
+from .knowledge import make_runbook_tool
+from .llm import build_llm
+from .prompts import load_prompt
+from .schemas import Classification
+from .state import TriageState
+from .usage import UsageTracker
+
+MAX_DRAFT_ATTEMPTS = 2
+
+ASK_INFO_REPLY = (
+    "Thanks for your message. To help you quickly we need a bit more detail:\n"
+    "1. What exactly happens, and which error message do you see?\n"
+    "2. Which device and application are involved?\n"
+    "3. Since when does it happen?"
+)
+
+
+def build_graph(settings: Settings | None = None, llm=None):
+    settings = settings or Settings.from_env()
+    llm = llm or build_llm(settings)
+
+    parser = PydanticOutputParser(pydantic_object=Classification)
+    classify_prompt = load_prompt(settings, "classify").partial(
+        format_instructions=parser.get_format_instructions()
+    )
+    classify_chain = classify_prompt | llm | parser
+    draft_chain = load_prompt(settings, "draft") | llm | StrOutputParser()
+    runbook_tool = make_runbook_tool(settings.runbook_dir)
+
+    def ticket_text(state: TriageState) -> str:
+        return "\n".join(state["messages"])
+
+    def classify(state: TriageState) -> dict:
+        result = classify_chain.invoke({"ticket": ticket_text(state)})
+        return {
+            "category": result.category,
+            "severity": result.severity,
+            "needs_info": result.needs_info,
+            "attempts": 0,
+            "draft": None,
+        }
+
+    def lookup(state: TriageState) -> dict:
+        matches = runbook_tool.invoke({"query": ticket_text(state)})
+        best = matches[0] if matches else None
+        if best and best["score"] >= settings.min_match_score:
+            return {"runbook_id": best["id"], "runbook_text": best["text"], "match_score": best["score"]}
+        return {"runbook_id": None, "runbook_text": None, "match_score": best["score"] if best else 0.0}
+
+    def route_ticket(state: TriageState) -> Literal["escalate", "ask_info", "draft"]:
+        if state["severity"] == "P1":
+            return "escalate"
+        if state["needs_info"] or not state.get("runbook_id"):
+            return "ask_info"
+        return "draft"
+
+    def draft(state: TriageState) -> dict:
+        text = draft_chain.invoke(
+            {
+                "category": state["category"],
+                "runbook_id": state["runbook_id"],
+                "runbook_text": state["runbook_text"],
+                "ticket": ticket_text(state),
+            }
+        )
+        return {"draft": text, "attempts": state.get("attempts", 0) + 1}
+
+    def review(state: TriageState) -> Literal["finish", "draft", "escalate"]:
+        # Guardrail: a reply must point to the runbook it is based on.
+        if state["draft"] and state["runbook_id"] in state["draft"]:
+            return "finish"
+        if state.get("attempts", 0) < MAX_DRAFT_ATTEMPTS:
+            return "draft"
+        return "escalate"
+
+    def finish(state: TriageState) -> dict:
+        return {"route": "auto_reply", "reply": state["draft"]}
+
+    def escalate(state: TriageState) -> dict:
+        return {
+            "route": "escalate",
+            "reply": (
+                f"Human escalation required (severity {state['severity']}, "
+                f"category {state['category']}). Forward this case to the on-call engineer for review."
+            ),
+        }
+
+    def ask_info(state: TriageState) -> dict:
+        return {"route": "ask_info", "reply": ASK_INFO_REPLY}
+
+    workflow = StateGraph(TriageState)
+    workflow.add_node("classify", classify)
+    workflow.add_node("lookup", lookup)
+    workflow.add_node("draft", draft)
+    workflow.add_node("finish", finish)
+    workflow.add_node("escalate", escalate)
+    workflow.add_node("ask_info", ask_info)
+
+    workflow.add_edge(START, "classify")
+    workflow.add_edge("classify", "lookup")
+    workflow.add_conditional_edges("lookup", route_ticket)
+    workflow.add_conditional_edges("draft", review)
+    workflow.add_edge("finish", END)
+    workflow.add_edge("escalate", END)
+    workflow.add_edge("ask_info", END)
+
+    # The checkpointer keeps state per thread_id, so follow up messages continue the same case.
+    return workflow.compile(checkpointer=InMemorySaver())
+
+
+def triage(graph, ticket: str, thread_id: str = "default", tracker: UsageTracker | None = None) -> dict:
+    config = {"configurable": {"thread_id": thread_id}}
+    if tracker:
+        config["callbacks"] = [tracker]
+    return graph.invoke({"messages": [ticket]}, config=config)
