@@ -117,5 +117,5 @@ def test_real_provider_needs_a_model_name():
 
 def test_eval_harness_runs_and_reports():
     report = run_eval(settings=Settings(provider="stub"), verbose=False)
-    assert report["cases"] == 12
+    assert report["cases"] == 18
     assert 0 <= report["route_accuracy"] <= 1
