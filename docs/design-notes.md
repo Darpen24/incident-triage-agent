@@ -4,8 +4,8 @@ A small LangGraph agent that triages IT service desk tickets. It uses LangChain 
 prompts, output parsing, tools, callbacks and model providers, and LangGraph for the
 workflow, routing and conversation state.
 
-I built it to learn how the two libraries fit together. It is a learning project and a
-portfolio piece, not a deployed system.
+It is a reference implementation that runs on made-up tickets and runbooks. It has not been
+deployed for a client.
 
 ## What it does
 
