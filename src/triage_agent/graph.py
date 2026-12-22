@@ -9,6 +9,7 @@ classify -> lookup -> (policy routing)
 """
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from langchain_core.output_parsers import PydanticOutputParser, StrOutputParser
@@ -32,6 +33,23 @@ ASK_INFO_REPLY = (
     "2. Which device and application are involved?\n"
     "3. Since when does it happen?"
 )
+
+ASK_INFO_REPLY_DE = (
+    "Danke für Ihre Nachricht. Damit wir schnell helfen können, brauchen wir noch ein paar Angaben:\n"
+    "1. Was genau passiert, und welche Fehlermeldung sehen Sie?\n"
+    "2. Welches Gerät und welche Anwendung sind betroffen?\n"
+    "3. Seit wann tritt das Problem auf?"
+)
+
+GERMAN_WORDS = {
+    "ich", "ist", "nicht", "und", "der", "die", "das", "mein", "meine", "mir", "bitte", "es", "ein", "eine",
+    "kann", "habe", "wir", "seit", "geht", "mit", "auf", "bei", "beim",
+}
+
+
+def looks_german(text: str) -> bool:
+    """A small word check that is enough to pick between two fixed replies."""
+    return len(GERMAN_WORDS & set(re.findall(r"[^\W_]+", text.lower()))) >= 2
 
 
 def build_graph(settings: Settings | None = None, llm=None):
@@ -117,7 +135,8 @@ def build_graph(settings: Settings | None = None, llm=None):
         }
 
     def ask_info(state: TriageState) -> dict:
-        return {"route": "ask_info", "reply": ASK_INFO_REPLY}
+        reply = ASK_INFO_REPLY_DE if looks_german(ticket_text(state)) else ASK_INFO_REPLY
+        return {"route": "ask_info", "reply": reply}
 
     workflow = StateGraph(TriageState)
     workflow.add_node("classify", classify)

@@ -14,15 +14,18 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 CATEGORY_WORDS = {
-    "access": ["password", "login", "log in", "locked", "account", "mfa", "authenticator", "sign in"],
-    "network": ["vpn", "wifi", "wi-fi", "network", "internet", "connection"],
-    "email": ["outlook", "mailbox", "email", "e-mail", "calendar", "exchange"],
-    "hardware": ["printer", "laptop", "screen", "keyboard", "monitor", "docking"],
-    "software": ["install", "software", "teams", "excel", "crash", "update", "application"],
+    "access": ["password", "login", "log in", "locked", "account", "mfa", "authenticator", "sign in",
+               "passwort", "anmelden", "anmeldung", "gesperrt", "konto"],
+    "network": ["vpn", "wifi", "wi-fi", "network", "internet", "connection", "netzwerk", "netz ", "verbindung"],
+    "email": ["outlook", "mailbox", "email", "e-mail", "calendar", "exchange", "postfach", "kalender"],
+    "hardware": ["printer", "laptop", "screen", "keyboard", "monitor", "docking", "drucker", "bildschirm", "tastatur"],
+    "software": ["install", "software", "teams", "excel", "crash", "update", "application", "api",
+                 "installieren", "programm", "anwendung"],
 }
 P1_WORDS = ["is down for", "are down for"]
-P2_WORDS = ["cannot", "can't", "unable", "blocked", "not working", "does not work", "won't"]
-VAGUE_WORDS = ["broken", "not working", "problem", "issue", "help"]
+P2_WORDS = ["cannot", "can't", "unable", "blocked", "not working", "does not work", "won't",
+            "kann nicht", "kann mich nicht", "geht nicht", "funktioniert nicht", "nicht mehr"]
+VAGUE_WORDS = ["broken", "not working", "problem", "issue", "help", "kaputt", "hilfe", "geht nicht", "funktioniert nicht"]
 
 
 def _ticket_text(prompt: str) -> str:
