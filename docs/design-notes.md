@@ -79,7 +79,7 @@ the matching package (for example `langchain-openai` or `langchain-anthropic`).
 
 ## What was tested
 
-- 50 unit tests cover routing, outages, security tickets, prompt injection, German tickets, the follow up on the same thread, thread isolation, the
+- 55 unit tests cover routing, outages, security tickets, prompt injection, German tickets, the follow up on the same thread, thread isolation, the
   fallback model, the review loop, escalation after bad drafts and the usage tracker. They
   run with the stub model.
 - The stub scores 17 of 18 on the category check in `data/eval_cases.jsonl`. It misses the
@@ -91,7 +91,7 @@ the matching package (for example `langchain-openai` or `langchain-anthropic`).
 
 ## Limits and next steps
 
-- Runbook search is keyword overlap. See the runbook-rag project for embedding search.
+- Runbook search comes from runbook-rag. Offline it matches words, not meaning.
 - The review guardrail only checks that the runbook id is cited. It does not check that the
   steps are correct.
 - The tool is called by a graph node, not chosen by the model. A next step is letting the

@@ -3,6 +3,7 @@
 classify -> lookup -> (policy routing)
     security ticket             -> escalate
     P1 severity                 -> escalate
+    unreadable model answer     -> escalate
     vague ticket / weak match   -> ask_info
     otherwise                   -> draft -> review -> finish
                                    review can loop back to draft once, then escalates
@@ -12,9 +13,11 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.output_parsers import PydanticOutputParser, StrOutputParser
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from runbook_rag.answer import strip_thinking
 
 from .config import Settings
 from .knowledge import make_runbook_tool
@@ -60,16 +63,23 @@ def build_graph(settings: Settings | None = None, llm=None):
     classify_prompt = load_prompt(settings, "classify").partial(
         format_instructions=parser.get_format_instructions()
     )
-    classify_chain = classify_prompt | llm | parser
-    draft_chain = load_prompt(settings, "draft") | llm | StrOutputParser()
-    runbook_tool = make_runbook_tool(settings.runbook_dir)
+    classify_llm = llm.bind(response_format={"type": "json_object"}) if settings.json_mode else llm
+    classify_chain = classify_prompt | classify_llm | StrOutputParser() | strip_thinking | parser
+    draft_chain = load_prompt(settings, "draft") | llm | StrOutputParser() | strip_thinking
+    runbook_tool = make_runbook_tool(settings)
 
     def ticket_text(state: TriageState) -> str:
         return "\n".join(state["messages"])
 
     def classify(state: TriageState) -> dict:
         text = ticket_text(state)
-        result = classify_chain.invoke({"ticket": clean_for_prompt(text)})
+        try:
+            result = classify_chain.invoke({"ticket": clean_for_prompt(text)})
+            answer_ok = True
+        except OutputParserException:
+            # Never guess when the model's answer cannot be read. A person looks at the ticket.
+            result = Classification(category="other", severity="P2", needs_info=False)
+            answer_ok = False
         category, severity = result.category, result.severity
         # The rules can only make the model's answer stricter.
         security, outage = security_reason(text), outage_reason(text)
@@ -83,7 +93,10 @@ def build_graph(settings: Settings | None = None, llm=None):
             "category": category,
             "severity": severity,
             "needs_info": result.needs_info,
-            "rule_reason": security or outage,
+            "rule_reason": security or outage or (None if answer_ok else "the AI answer could not be read"),
+            "model_category": result.category if answer_ok else None,
+            "model_severity": result.severity if answer_ok else None,
+            "model_answer_ok": answer_ok,
             "attempts": 0,
             "draft": None,
         }
@@ -96,7 +109,7 @@ def build_graph(settings: Settings | None = None, llm=None):
         return {"runbook_id": None, "runbook_text": None, "match_score": best["score"] if best else 0.0}
 
     def route_ticket(state: TriageState) -> Literal["escalate", "ask_info", "draft"]:
-        if state["category"] == "security" or state["severity"] == "P1":
+        if not state["model_answer_ok"] or state["category"] == "security" or state["severity"] == "P1":
             return "escalate"
         if state["needs_info"] or not state.get("runbook_id"):
             return "ask_info"

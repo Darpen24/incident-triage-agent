@@ -10,15 +10,16 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Darpen24"}]
-dependencies = ['langgraph>=1.0,<2', 'langchain>=1.0,<2', 'langchain-core>=1.0,<2', 'pydantic>=2,<3', 'python-dotenv>=1,<2']
+dependencies = ['langgraph>=1.0,<2', 'langchain>=1.0,<2', 'langchain-core>=1.0,<2', 'pydantic>=2,<3', 'python-dotenv>=1,<2', 'runbook-rag @ git+https://github.com/Darpen24/runbook-rag@5666aa7cdcc7cb8e93283a49077b85bfb1dca634']
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.9,<1", "build>=1,<2"]
+dev = ["langchain-openai>=1,<2", "pytest>=8,<10", "ruff>=0.9,<1", "build>=1,<2"]
 openai = ["langchain-openai>=1,<2"]
 anthropic = ["langchain-anthropic>=1,<2"]
 
 [project.scripts]
 incident-triage = "triage_agent.cli:main"
+triage-benchmark = "triage_agent.benchmark:main"
 
 [project.urls]
 Repository = "https://github.com/Darpen24/incident-triage-agent"
