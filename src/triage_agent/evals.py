@@ -2,9 +2,12 @@
 
 With the stub model this only checks the plumbing. Point LLM_PROVIDER at a real
 model to measure real classification and routing quality.
+
+An expected_route of "not_escalate" accepts any route that does not go to a person.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import uuid
 from pathlib import Path
@@ -22,11 +25,21 @@ def run_eval(cases_path: Path | None = None, settings: Settings | None = None, v
     tracker = UsageTracker(settings.price_per_1k_input, settings.price_per_1k_output)
 
     category_ok = route_ok = 0
+    risky = [c for c in cases if c["expected_route"] == "escalate"]
+    caught = false_alarms = 0
     failures = []
     for case in cases:
         result = triage(graph, case["ticket"], thread_id=str(uuid.uuid4()), tracker=tracker)
         cat_match = result["category"] == case["expected_category"]
-        route_match = result["route"] == case["expected_route"]
+        escalated = result["route"] == "escalate"
+        if case["expected_route"] == "not_escalate":
+            route_match = not escalated
+        else:
+            route_match = result["route"] == case["expected_route"]
+        if case["expected_route"] == "escalate":
+            caught += escalated
+        else:
+            false_alarms += escalated
         category_ok += cat_match
         route_ok += route_match
         if not (cat_match and route_match):
@@ -44,6 +57,8 @@ def run_eval(cases_path: Path | None = None, settings: Settings | None = None, v
         "cases": len(cases),
         "category_accuracy": round(category_ok / len(cases), 3),
         "route_accuracy": round(route_ok / len(cases), 3),
+        "escalations_caught": f"{caught}/{len(risky)}",
+        "false_alarms": f"{false_alarms}/{len(cases) - len(risky)}",
         "usage": tracker.summary(),
         "failures": failures,
     }
@@ -52,5 +67,13 @@ def run_eval(cases_path: Path | None = None, settings: Settings | None = None, v
     return report
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Score the agent on labelled tickets")
+    parser.add_argument("--cases", type=Path, help="Your own labelled tickets as a .jsonl file")
+    parser.add_argument("--blind", action="store_true", help="Use the bundled set the rules were not written for")
+    args = parser.parse_args()
+    run_eval(args.cases or (ROOT / "data" / "blind_cases.jsonl" if args.blind else None))
+
+
 if __name__ == "__main__":
-    run_eval()
+    main()

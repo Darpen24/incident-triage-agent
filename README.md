@@ -67,18 +67,31 @@ The bundled demo data and prompts live in `src/triage_agent/resources/`. Root `d
 
 ## Verified offline results
 
-| Metric | Result |
-|---|---|
-| Evaluation tickets | 12 |
-| Category accuracy | 0.917 |
-| Route accuracy | 1.000 |
-| Tests | 11 passed |
+These use the rule-based stand-in, not an AI model.
 
-The rule based stub misclassifies the VPN/login ticket as access; the runbook lookup still finds the network runbook. The failure is recorded in the evaluation output.
+| Metric | Main set | Blind set |
+|---|---|---|
+| Tickets | 18 | 22 |
+| Category accuracy | 0.944 | 0.409 |
+| Route accuracy | 1.000 | 0.591 |
+| Risky tickets sent to a person | 6 / 6 | 3 / 12 |
+| Ordinary tickets sent to a person by mistake | 0 / 12 | 0 / 10 |
+
+The main set was used while writing the rules, so its scores are flattering. The blind set was written afterwards and the rules were not adjusted to it. It is the baseline a live model has to beat. Please do not tune the rules or prompts against it.
+
+The one category miss in the main set is a VPN ticket that mentions a login. It still finds the right runbook. All 50 tests pass.
+
+To score your own labelled tickets, use the same format as `data/eval_cases.jsonl`:
+
+```bash
+python -m triage_agent.evals --blind
+python -m triage_agent.evals --cases my_tickets.jsonl
+```
 
 ## Known gaps
 
-- **English only offline.** German tickets do not match the English demo runbooks.
+- **German is only partly covered offline.** German tickets find the right runbook, but the drafted steps stay in the language of the runbook. The prompt asks a live model to reply in the language of the ticket, which is untested.
+- **The safety rules are a backstop, not full coverage.** They catch common English and German wordings. On the blind set below, offline, they caught 3 of 12 risky tickets. Unusual wording needs a live AI model, which has not been tested yet.
 - **No help desk connection.** Tickets go in and results come out through the command line.
 - **Basic runbook search.** It matches keywords. [runbook-rag](https://github.com/Darpen24/runbook-rag) has the vector search version.
 
