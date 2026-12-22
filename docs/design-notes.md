@@ -13,7 +13,8 @@ deployed for a client.
    The answer is parsed into a Pydantic object.
 2. **lookup**: a LangChain tool searches the runbooks and returns the best match with a score.
 3. **policy routing** (conditional edges):
-   - P1 severity goes straight to **escalate**
+   - security tickets and P1 severity go straight to **escalate**. Fixed rules in `rules.py`
+     check the ticket text too and can only make the model's answer stricter
    - a vague ticket or a weak runbook match goes to **ask_info**
    - everything else goes to **draft**
 4. **draft and review**: a model writes a short reply from the matched runbook. A guardrail
@@ -55,7 +56,7 @@ graph TD;
   second model with `with_fallbacks`.
 - **Usage tracking** (`usage.py`): a callback handler counts model calls, tokens and latency
   and can estimate cost from prices you set.
-- **Versioned prompts** (`prompts/v1/`): change `PROMPT_VERSION` to compare prompt versions
+- **Versioned prompts** (`prompts/v1/`, `prompts/v2/`): change `PROMPT_VERSION` to compare prompt versions
   with the same eval set.
 - **Eval harness** (`evals.py`): runs labelled tickets and reports category accuracy, route
   accuracy, tokens and latency.
@@ -78,10 +79,10 @@ the matching package (for example `langchain-openai` or `langchain-anthropic`).
 
 ## What was tested
 
-- 11 unit tests cover routing, the follow up on the same thread, thread isolation, the
+- 50 unit tests cover routing, outages, security tickets, prompt injection, German tickets, the follow up on the same thread, thread isolation, the
   fallback model, the review loop, escalation after bad drafts and the usage tracker. They
   run with the stub model.
-- The stub scores 11 of 12 on the category check in `data/eval_cases.jsonl`. It misses the
+- The stub scores 17 of 18 on the category check in `data/eval_cases.jsonl`. It misses the
   ticket "VPN does not connect from home, it shows an error after the login" because it
   sees the word "login". I left that miss in on purpose: it shows the eval finding a
   real error. With the stub the numbers only check the plumbing.
