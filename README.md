@@ -6,7 +6,15 @@
 
 Stateful IT incident triage with LangGraph, policy routing and bounded draft review.
 
-This portfolio project demonstrates ticket → structured classification → runbook lookup → policy routing → reviewed draft. A reproducible offline demo and synthetic fixtures let reviewers inspect the behavior without credentials. See [design notes](docs/design-notes.md) for implementation details, evaluation methodology and limitations.
+A reference implementation for IT service desks. It reads an incoming ticket, sorts it by category and severity, then does one of three things:
+
+- **Drafts a reply** from the matching runbook and cites the runbook it used
+- **Asks for details** when the ticket is too vague or no runbook fits
+- **Escalates to a person** when many users are affected or the draft fails its check
+
+The routing rules are plain code, so you can read exactly when a ticket goes to a person. The AI provider is a setting, and the evaluation can be pointed at any provider LangChain supports.
+
+**Status:** runs offline on made-up tickets with a rule-based stand-in for the AI model. It has not been deployed for a client or tested with a live AI model yet. See [known gaps](#known-gaps) and the [design notes](docs/design-notes.md).
 
 ## Quick start
 
@@ -67,6 +75,14 @@ The bundled demo data and prompts live in `src/triage_agent/resources/`. Root `d
 
 The rule based stub misclassifies the VPN/login ticket as access; the runbook lookup still finds the network runbook. The failure is recorded in the evaluation output.
 
+## Known gaps
+
+- **Outages can be missed.** With the offline stand-in, "Payment API returns 500 for every customer" is rated P3 instead of P1.
+- **No security category.** A phishing report is treated as an ordinary access ticket.
+- **English only offline.** German tickets do not match the English demo runbooks.
+- **No help desk connection.** Tickets go in and results come out through the command line.
+- **Basic runbook search.** It matches keywords. [runbook-rag](https://github.com/Darpen24/runbook-rag) has the vector search version.
+
 ## Configuration and scope
 
 Defaults run offline using a deterministic stub, which is not a language model. Copy `.env.example` to `.env` in the working directory to configure a provider. Existing environment variables take precedence. Install a provider extra with `pip install -e ".[openai]"` or `pip install -e ".[anthropic]"`. Live providers were not validated and require your own credentials.
@@ -83,4 +99,9 @@ python -m pytest -q
 python -m build
 ```
 
-See [contributing](CONTRIBUTING.md), [security](SECURITY.md), and [changes added during repository preparation](ADDITIONS.md). Licensed under [MIT](LICENSE).
+## Related repositories
+
+- [runbook-rag](https://github.com/Darpen24/runbook-rag): answers questions from runbooks and cites its sources
+- [service-ops-data-platform](https://github.com/Darpen24/service-ops-data-platform): ticket, SLA and team reporting tables
+
+See [contributing](CONTRIBUTING.md) and [security](SECURITY.md). Licensed under [MIT](LICENSE).
