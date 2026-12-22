@@ -17,4 +17,6 @@ class TriageState(TypedDict, total=False):
     draft: str | None
     attempts: int
     route: str
+    # Why a fixed safety rule sent the ticket to a person, if one did.
+    rule_reason: str | None
     reply: str

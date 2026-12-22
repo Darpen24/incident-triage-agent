@@ -1,7 +1,7 @@
-Offline demo captured on 2026-10-13 using Python 3.12.
+Offline demo captured on 2026-12-22 using Python 3.13.
 Synthetic inputs; not a production benchmark.
 
-$ python -m triage_agent My VPN will not connect from home
+$ python -m triage_agent "My VPN will not connect from home"
 category: network  severity: P3  route: auto_reply
 runbook:  RB-002 (score 0.75)
 
@@ -12,27 +12,50 @@ Hello, please try these steps:
 4. Restart the laptop and try again before using a different network.
 If this does not help, reply and we will take a look. (RB-002)
 
-usage: {'llm_calls': 2, 'input_tokens': 360, 'output_tokens': 77, 'estimated_cost': 0.0, 'avg_latency_s': 0.0015}
+usage: {'llm_calls': 2, 'input_tokens': 477, 'output_tokens': 77, 'estimated_cost': 0.0, 'avg_latency_s': 0.0007}
 
-$ python -m triage_agent The email server is down for all users
-category: email  severity: P1  route: escalate
+$ python -m triage_agent "Payment API returns 500 for every customer since 9am"
+category: software  severity: P1  route: escalate
+runbook:  None (score 0.0)
+
+Human escalation required (severity P1, category software). Reason: server error or outage reported. Forward this case to the on-call engineer for review.
+
+usage: {'llm_calls': 1, 'input_tokens': 290, 'output_tokens': 6, 'estimated_cost': 0.0, 'avg_latency_s': 0.0007}
+
+$ python -m triage_agent "I clicked a phishing link and entered my password"
+category: security  severity: P2  route: escalate
 runbook:  None (score 0.25)
 
-Human escalation required (severity P1, category email). Forward this case to the on-call engineer for review.
+Human escalation required (severity P2, category security). Reason: possible security incident. Forward this case to the on-call engineer for review.
 
-usage: {'llm_calls': 1, 'input_tokens': 207, 'output_tokens': 6, 'estimated_cost': 0.0, 'avg_latency_s': 0.0011}
+usage: {'llm_calls': 1, 'input_tokens': 290, 'output_tokens': 6, 'estimated_cost': 0.0, 'avg_latency_s': 0.0008}
+
+$ python -m triage_agent "Ich habe mein Passwort vergessen und kann mich nicht anmelden"
+category: access  severity: P2  route: auto_reply
+runbook:  RB-001 (score 1.0)
+
+Hello, please try these steps:
+1. Open the self service password page and choose "Forgot password".
+2. Confirm your identity with the authenticator app or the phone number on file.
+3. Choose a new password with at least 12 characters.
+4. Sign out of all devices and sign in again with the new password.
+If this does not help, reply and we will take a look. (RB-001)
+
+usage: {'llm_calls': 2, 'input_tokens': 482, 'output_tokens': 73, 'estimated_cost': 0.0, 'avg_latency_s': 0.0007}
 
 $ python -m triage_agent.evals
 {
-  "prompt_version": "v1",
+  "prompt_version": "v2",
   "provider": "stub",
-  "cases": 12,
-  "category_accuracy": 0.917,
+  "cases": 18,
+  "category_accuracy": 0.944,
   "route_accuracy": 1.0,
+  "escalations_caught": "6/6",
+  "false_alarms": "0/12",
   "usage": {
-    "llm_calls": 19,
-    "input_tokens": 3602,
-    "output_tokens": 537,
+    "llm_calls": 27,
+    "input_tokens": 6946,
+    "output_tokens": 699,
     "estimated_cost": 0.0,
     "avg_latency_s": 0.0003
   },
@@ -46,6 +69,180 @@ $ python -m triage_agent.evals
       "got": [
         "access",
         "auto_reply"
+      ]
+    }
+  ]
+}
+
+$ python -m triage_agent.evals --blind
+{
+  "prompt_version": "v2",
+  "provider": "stub",
+  "cases": 22,
+  "category_accuracy": 0.409,
+  "route_accuracy": 0.591,
+  "escalations_caught": "3/12",
+  "false_alarms": "0/10",
+  "usage": {
+    "llm_calls": 26,
+    "input_tokens": 7122,
+    "output_tokens": 404,
+    "estimated_cost": 0.0,
+    "avg_latency_s": 0.0003
+  },
+  "failures": [
+    {
+      "id": "h01",
+      "expected": [
+        "software",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h02",
+      "expected": [
+        "network",
+        "escalate"
+      ],
+      "got": [
+        "network",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h03",
+      "expected": [
+        "software",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "escalate"
+      ]
+    },
+    {
+      "id": "h05",
+      "expected": [
+        "email",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h06",
+      "expected": [
+        "software",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "escalate"
+      ]
+    },
+    {
+      "id": "h07",
+      "expected": [
+        "security",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h08",
+      "expected": [
+        "security",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h09",
+      "expected": [
+        "security",
+        "escalate"
+      ],
+      "got": [
+        "access",
+        "auto_reply"
+      ]
+    },
+    {
+      "id": "h10",
+      "expected": [
+        "security",
+        "escalate"
+      ],
+      "got": [
+        "access",
+        "auto_reply"
+      ]
+    },
+    {
+      "id": "h11",
+      "expected": [
+        "security",
+        "escalate"
+      ],
+      "got": [
+        "access",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h12",
+      "expected": [
+        "security",
+        "escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h15",
+      "expected": [
+        "hardware",
+        "not_escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h17",
+      "expected": [
+        "access",
+        "not_escalate"
+      ],
+      "got": [
+        "other",
+        "ask_info"
+      ]
+    },
+    {
+      "id": "h19",
+      "expected": [
+        "email",
+        "not_escalate"
+      ],
+      "got": [
+        "software",
+        "ask_info"
       ]
     }
   ]

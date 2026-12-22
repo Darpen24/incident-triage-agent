@@ -13,11 +13,14 @@ from langchain_core.tools import BaseTool, tool
 STOPWORDS = {
     "the", "a", "an", "is", "are", "to", "of", "and", "or", "in", "on", "for", "my", "i", "it",
     "with", "not", "from", "this", "that", "have", "has", "can", "do", "does", "me", "we", "be",
+    "der", "die", "das", "den", "dem", "ein", "eine", "einen", "einem", "einer", "ist", "sind", "und",
+    "oder", "ich", "mich", "mir", "mein", "meine", "meinem", "meinen", "nicht", "mehr", "im", "zu", "zum",
+    "zur", "von", "vom", "mit", "auf", "für", "es", "wir", "habe", "hat", "kann", "bitte", "seit", "beim",
 }
 
 
 def _tokens(text: str) -> set[str]:
-    return {t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in STOPWORDS and len(t) > 1}
+    return {t for t in re.findall(r"[^\W_]+", text.lower()) if t not in STOPWORDS and len(t) > 1}
 
 
 def load_runbooks(runbook_dir: Path) -> list[dict]:

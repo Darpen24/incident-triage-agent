@@ -4,7 +4,7 @@ import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.outputs import ChatResult
 
-from triage_agent.config import Settings
+from triage_agent.config import ROOT, Settings
 from triage_agent.evals import run_eval
 from triage_agent.graph import build_graph, triage
 from triage_agent.llm import build_llm
@@ -117,5 +117,12 @@ def test_real_provider_needs_a_model_name():
 
 def test_eval_harness_runs_and_reports():
     report = run_eval(settings=Settings(provider="stub"), verbose=False)
-    assert report["cases"] == 12
+    assert report["cases"] == 18
     assert 0 <= report["route_accuracy"] <= 1
+
+
+def test_blind_set_has_no_false_alarms():
+    cases = ROOT / "data" / "blind_cases.jsonl"
+    report = run_eval(cases, Settings(provider="stub"), verbose=False)
+    assert report["cases"] == 22
+    assert report["false_alarms"] == "0/10"
