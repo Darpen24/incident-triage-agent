@@ -20,7 +20,7 @@ CATEGORY_WORDS = {
     "hardware": ["printer", "laptop", "screen", "keyboard", "monitor", "docking"],
     "software": ["install", "software", "teams", "excel", "crash", "update", "application"],
 }
-P1_WORDS = ["all users", "everyone", "outage", "is down", "are down", "production"]
+P1_WORDS = ["is down for", "are down for"]
 P2_WORDS = ["cannot", "can't", "unable", "blocked", "not working", "does not work", "won't"]
 VAGUE_WORDS = ["broken", "not working", "problem", "issue", "help"]
 

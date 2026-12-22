@@ -1,6 +1,7 @@
 """The LangGraph workflow.
 
 classify -> lookup -> (policy routing)
+    security ticket             -> escalate
     P1 severity                 -> escalate
     vague ticket / weak match   -> ask_info
     otherwise                   -> draft -> review -> finish
@@ -18,6 +19,7 @@ from .config import Settings
 from .knowledge import make_runbook_tool
 from .llm import build_llm
 from .prompts import load_prompt
+from .rules import clean_for_prompt, outage_reason, security_reason
 from .schemas import Classification
 from .state import TriageState
 from .usage import UsageTracker
@@ -48,11 +50,22 @@ def build_graph(settings: Settings | None = None, llm=None):
         return "\n".join(state["messages"])
 
     def classify(state: TriageState) -> dict:
-        result = classify_chain.invoke({"ticket": ticket_text(state)})
+        text = ticket_text(state)
+        result = classify_chain.invoke({"ticket": clean_for_prompt(text)})
+        category, severity = result.category, result.severity
+        # The rules can only make the model's answer stricter.
+        security, outage = security_reason(text), outage_reason(text)
+        if security:
+            category = "security"
+        if outage:
+            severity = "P1"
+        if category == "security" and severity == "P3":
+            severity = "P2"
         return {
-            "category": result.category,
-            "severity": result.severity,
+            "category": category,
+            "severity": severity,
             "needs_info": result.needs_info,
+            "rule_reason": security or outage,
             "attempts": 0,
             "draft": None,
         }
@@ -65,7 +78,7 @@ def build_graph(settings: Settings | None = None, llm=None):
         return {"runbook_id": None, "runbook_text": None, "match_score": best["score"] if best else 0.0}
 
     def route_ticket(state: TriageState) -> Literal["escalate", "ask_info", "draft"]:
-        if state["severity"] == "P1":
+        if state["category"] == "security" or state["severity"] == "P1":
             return "escalate"
         if state["needs_info"] or not state.get("runbook_id"):
             return "ask_info"
@@ -77,7 +90,7 @@ def build_graph(settings: Settings | None = None, llm=None):
                 "category": state["category"],
                 "runbook_id": state["runbook_id"],
                 "runbook_text": state["runbook_text"],
-                "ticket": ticket_text(state),
+                "ticket": clean_for_prompt(ticket_text(state)),
             }
         )
         return {"draft": text, "attempts": state.get("attempts", 0) + 1}
@@ -94,11 +107,12 @@ def build_graph(settings: Settings | None = None, llm=None):
         return {"route": "auto_reply", "reply": state["draft"]}
 
     def escalate(state: TriageState) -> dict:
+        reason = f" Reason: {state['rule_reason']}." if state.get("rule_reason") else ""
         return {
             "route": "escalate",
             "reply": (
                 f"Human escalation required (severity {state['severity']}, "
-                f"category {state['category']}). Forward this case to the on-call engineer for review."
+                f"category {state['category']}).{reason} Forward this case to the on-call engineer for review."
             ),
         }
 

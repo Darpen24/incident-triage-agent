@@ -10,9 +10,9 @@ A reference implementation for IT service desks. It reads an incoming ticket, so
 
 - **Drafts a reply** from the matching runbook and cites the runbook it used
 - **Asks for details** when the ticket is too vague or no runbook fits
-- **Escalates to a person** when many users are affected or the draft fails its check
+- **Escalates to a person** for outages, security tickets and drafts that fail their check
 
-The routing rules are plain code, so you can read exactly when a ticket goes to a person. The AI provider is a setting, and the evaluation can be pointed at any provider LangChain supports.
+The routing rules are plain code, so you can read exactly when a ticket goes to a person. Fixed rules for outages, security and prompt injection run next to the AI model and can only make its answer stricter. The AI provider is a setting, and the evaluation can be pointed at any provider LangChain supports.
 
 **Status:** runs offline on made-up tickets with a rule-based stand-in for the AI model. It has not been deployed for a client or tested with a live AI model yet. See [known gaps](#known-gaps) and the [design notes](docs/design-notes.md).
 
@@ -41,9 +41,10 @@ The installed command `incident-triage` is also available. No `PYTHONPATH` setup
 ```mermaid
 flowchart LR
     A[Ticket and conversation] --> B[Classify]
-    B --> C[Runbook lookup]
+    B --> R[Outage and security rules]
+    R --> C[Runbook lookup]
     C --> D{{Policy routing}}
-    D -->|P1| E[Escalation result]
+    D -->|P1 or security| E[Escalation result]
     D -->|Missing detail| F[Ask for information]
     D -->|Matched| G[Draft]
     G --> H{{Citation review}}
@@ -77,8 +78,6 @@ The rule based stub misclassifies the VPN/login ticket as access; the runbook lo
 
 ## Known gaps
 
-- **Outages can be missed.** With the offline stand-in, "Payment API returns 500 for every customer" is rated P3 instead of P1.
-- **No security category.** A phishing report is treated as an ordinary access ticket.
 - **English only offline.** German tickets do not match the English demo runbooks.
 - **No help desk connection.** Tickets go in and results come out through the command line.
 - **Basic runbook search.** It matches keywords. [runbook-rag](https://github.com/Darpen24/runbook-rag) has the vector search version.
